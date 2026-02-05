@@ -1,0 +1,272 @@
+# 🚀 CodeAI Hub: Мастер-процесс и Архитектура
+
+**СИСТЕМНАЯ ИНСТРУКЦИЯ**: 
+Это ГЛАВНАЯ директива для всех сессий разработки. Ты ОБЯЗАН строго следовать этому жизненному циклу.
+
+## 1. Управление сессиями (Session Lifecycle)
+
+### Начало сессии
+1. **Чтение отчета**: Найди последний файл `doc/Sessions/SessionXXX.md`.
+2. **ГЛУБОКИЙ АНАЛИЗ ИСТОРИИ (КРИТИЧНО)**:
+   - Раздел "Git commits" в отчете — это **ключ к контексту**.
+   - Ты ОБЯЗАН просмотреть каждый коммит из списка, используя `git show --stat <hash>` (чтобы видеть файлы) и `git show <hash>` (чтобы видеть изменения).
+   - **ЦЕЛЬ**: Полностью восстановить в памяти, какие файлы менялись, какая логика была добавлена/изменена, чтобы продолжить работу бесшовно, как будто перерыва не было.
+   - Просто прочитать сообщение коммита — **НЕДОСТАТОЧНО**.
+3. **План**: Изучи раздел "Instructions for Next Session" из отчета.
+4. **Контекст**: Прочти архитектурные документы, указанные в отчете.
+
+### Конец сессии
+1. **Отчет**: Создай или обнови отчет `doc/Sessions/SessionXXX.md` по следующему шаблону:
+
+```markdown
+# Session <N> — <Краткое название темы сессии>
+
+**Date:** YYYY-MM-DD HH:MM (Timezone)
+**Branch:** <branch_name>
+**Version:** <current_version>
+
+---
+
+# 1. Work Done in This Session
+
+## Work summary
+- <Краткое описание выполненной задачи 1>
+- <Краткое описание выполненной задачи 2>
+- <Результаты сборки/тестов>
+
+## Git commits
+(ВАЖНО: Этот список нужен для следующей сессии, чтобы восстановить контекст через git show)
+- `<hash> <commit_message>`
+- `<hash> <commit_message>`
+
+---
+
+# 2. Instructions for Next Session
+
+## Required documents to review before work
+1. `doc/Project_Docs/SystemArchitecture/SystemArchitecture.md`
+2. `doc/TODO/todo-plan.md`
+3. `doc/Sessions/Session<N>.md` (THIS REPORT)
+
+## Plans for next session
+- <Что осталось сделать>
+- <Какие модули требуют внимания>
+```
+
+## 2. Архитектурные принципы (Подход "Кластерно-Модульный")
+- **Микро-классы**: Никаких файлов > 300 строк. Логика должна быть разбита на маленькие классы с единственной ответственностью.
+- **Фасады**: Каждый модуль должен иметь Фасад (`*facade.ts`), который выступает ЕДИНСТВЕННОЙ точкой входа для внешнего взаимодействия.
+- **Закрытые модули**: Если модуль работает и проверен, **НЕ ТРОГАЙ ЕГО**. Новый функционал = Новый модуль (или строго аддитивные изменения).
+
+## 3. Этап Проектирования (Design Phase)
+**Перед тем как создать или обновить `todo-plan.md`, необходимо:**
+1. **Создать или обновить Архитектурный документ** в `doc/Project_Docs/` (например, `doc/Project_Docs/NewFeature_Architecture.md`).
+2. В этом документе утвердить: проблему, решение, структуру классов, контракты.
+3. Только **после утверждения** этого документа пользователем, мы берем его за основу и нарезаем на Фазы и Стримы в `todo-plan.md`.
+
+## 4. Этап Планирования (Execution Planning)
+- **Источник правды**: `doc/TODO/todo-plan.md` содержит Стратегию.
+- **Операционный вид**: Используй свой 'todo' для отслеживания *текущего* активного пункта из `todo-plan.md`.
+`todo-plan.md` - может содержать несколько фаз и в каждой фазе несколько Stream с перечнем микро задач - не более 3-х файлов исправлений или вновь созданных.
+Полностью Реализованный `todo-plan.md` переименовывается с префиксом последней реализованной Фазы (например - todo-plan-phase3.md) и кладется в папку -
+doc/TODO/Archive/
+На его месте создается новый `todo-plan.md` под новые задачи.
+- **Ограничение**: Разбивай работу на **Микро-задачи**. Каждая задача должна затрагивать **≤ 3 файлов**.
+- **КРИТИЧНЫЙ НЮАНС**: после **каждой** микро‑задачи в Stream обязан быть **отдельный** следующий пункт `Git Commit: ...`, чтобы коммит нельзя было пропустить.
+
+- **Шаблон todo-plan.md**:
+  ```markdown
+  # План разработки (Development TODO Plan)
+
+  ## Правила выполнения (Execution Rules):
+  - **TODO Plan** состоит из Phase (Фаз). В каждой Phase некоторое колличество - Stream (стрим), в каждом Стриме - некоторое кол-во подзадач.
+  - Каждая подзадача должна затрагивать не более 3 файлов.
+  - Каждая подзадача оформляется парой пунктов: (1) реализация/изменения, (2) `Git Commit: ...` (отдельной строкой).
+  - Если по факту разработки оказывается, что конкретная подзазача Stream затрагивает больше 3 файлов - такая задача должна быть разбита на более мелкие и список задач в Стриме переписывается.
+  - **Gates**: после выполнения каждой подзадачи прогоняется Гейт Качества -
+`scripts/check-architecture.sh`, `npx ultracite check`, `npx ts-prune`, `npx jscpd --threshold 3 --silent --reporters console src --ignore "**/node_modules/**"`, `npm run check:links`, затем выполняем таргетную сборку (`npm run build --workspace <package>`, `npm run build:webview`, `npm run typecheck:webview`).
+  - **Commit**: После зеленых гейтов — Git Commit с максимально релевантным описанием (код + доки) и апдейт `todo-plan.md` (дата, статус, хеш).
+  - Stream завершается после того, как все его задачи закрыты таргетными сборками затронутых пакетов/клиентов и коммитами. Для серийных задач допускается диагностический прогон `npm run build --workspace <package>` по цепочке (например, Claude → Codex → core), чтобы локализовать ошибки без запуска `build-all`.
+  - **Real-time Документация**: 
+Любое изменение архитектуры/логики требует синхронного обновления и todo-plan.md и документации (`doc/Project_Docs/SystemArchitecture/SystemArchitecture.md` и др.) **ДО** коммита - чтоб измененные документы также попали в Git Commit.
+  - Phase завершается на чистом дереве: 
+запускаем `./scripts/build-all.sh` (он повышает версии и вызывает `./scripts/build-release.sh --use-current-version`), переносим tarball’ы в `doc/tmp/releases/`, фиксируем результаты в `doc/Sessions/`.
+  - **doc/TODO/todo-plan.md** необходимо постоянно в риалтайме обновлять, после каждой подзадачи обязательный коммит, после каждого коммита его номер и наименование заносить, статус задачи тут же менять.
+
+  ## Phase <N> — <описание> (owner: <имя>, updated: YYYY-MM-DD)
+  ### Stream: <Короткое название>
+  1. [STATUS] <задача 1 — scope: ≤3 файлов/пакетов; ожидаемый commit message>
+  2. [STATUS] Git Commit: `<commit_message>` (hash: TBD)
+  3. [STATUS] <задача 2 — scope: ≤3 файлов/пакетов; ожидаемый commit message>
+  4. [STATUS] Git Commit: `<commit_message>` (hash: TBD)
+  ```
+  Статусы: `TODO`, `IN_PROGRESS`, `DONE`, `BLOCKED`. Каждый пункт обязан иметь «scope» (файлы или пакеты) и целевой commit message; для пунктов `Git Commit` фиксируется хеш. Микрозадачи обновляются сразу после коммита.
+
+## 5. Цикл выполнения (Гейт Качества)
+Для каждой подзадачи Stream из `todo-plan.md`:
+1.  **Реализация**: Пиши код (помни: Микро-классы, Фасады, классы не более 300 строк).
+2.  **Документация (Real-time)**: Если меняется логика или архитектура — **ОБНОВИ** `doc/Project_Docs/SystemArchitecture/SystemArchitecture.md` (или другие доки) **ПРЯМО СЕЙЧАС**. Коммит должен содержать и код, и обновленную документацию.
+3.  **Верификация**: Запусти **Обязательные Гейты**:
+    ```bash
+    ./scripts/check-architecture.sh  # ДОЛЖЕН ПРОЙТИ
+    npx ultracite check              # Линтинг/Форматирование
+    npx ts-prune                     # Мертвый код
+    npx jscpd --threshold 3 --silent --reporters console src --ignore "**/node_modules/**" # Дублирование < 3%
+    npm run check:links              # Битые ссылки
+    npm run build --workspace <package> # Таргетная сборка
+    ```
+4.  **Коммит**: ТОЛЬКО после зеленых гейтов.
+    - Формат сообщения: `feat: <описание>` или `fix: <описание>`
+    - **Авто-обновление**: Сразу отметь пункт как `[DONE]`  в `todo-plan.md`, если фича завершена.
+
+## 6. Критические правила
+- **НИКОГДА** не обходи `check-architecture.sh`.
+- **НИКОГДА** не редактируй версии в `package.json` вручную (используй `build-all.sh`).
+- **ВСЕГДА** держи doc/Project_Docs/SystemArchitecture/SystemArchitecture.md и другие связанные с подзадачей документы из папки - doc/ в синхронизации с изменениями кода (в том же коммите).
+
+## 7. Release Build Checklist
+0. Перед сборкой релиза актуализируй документы: в первую очередь `README.md` и `CHANGELOG.md`, а также связанные архитектурные материалы из `doc/`. Релиз собирается только для версии, указанной в этих документах.
+1. Перед началом убедись, что `npm install` выполнен — отсутствие зависимостей ломает `build:webview`/`build:web-client`.
+2. Закрой все микро‑задачи/стримы: для затронутых пакетов должны пройти таргетные `npm run build --workspace …` (или `npm run build:webview`, `npm run typecheck:webview`) + полный набор гейтов (архитектура, Ultracite, ts-prune, jscpd, check:links). Только после этого чистим рабочее дерево.
+3. Проверь, что `git status` пустой (никаких staged/unstaged). Версии пакетов/манифестов руками не меняем — это сделает скрипт.
+4. Выполни `./scripts/build-all.sh` из корня. Скрипт поднимет версии, пересоберёт Claude/Codex/Gemini, core, CEF launcher, UI и соберёт tarball’ы в `~/.codeai-hub/releases` и `doc/tmp/releases/`. Если что-то упало — исправь проблему и перезапусти **только** `build-all.sh`.
+5. Снова убедись, что `git status` пустой (все изменения от `build-all.sh` закоммичены, если это отдельная итерация).
+6. Выполни `./scripts/build-release.sh --use-current-version`. Скрипт использует текущую версию из `package.json`, прогоняет финальные гейты (архитектура, type-check, compile, SDK exclusions, prune dev deps) и собирает VSIX. При падении повторно запускаем **только** `build-release.sh` после исправления причин.
+7. После успеха проверь вывод `scripts/build-release.sh`: должны появиться строки `Verifying SDK exclusions`, `Removing dev dependencies...`, `✅ Package created`. Забери `codeai-hub-<version>.vsix` из корня и при необходимости скопируй свежие tarball’ы из `~/.codeai-hub/releases` в `doc/tmp/releases/`.
+8. Зафиксируй изменения (включая версии и манифесты), обнови `doc/TODO/todo-plan.md`, создай новый `doc/Sessions/SessionXXX.md`.
+9. Только после этого передавай VSIX или делись релизом.
+
+
+Держи документ коротким; добавляй сюда только правила, которые реально блокируют работу.
+
+
+# Ultracite Code Standards
+
+This project uses **Ultracite**, a zero-config Biome preset that enforces strict code quality standards through automated formatting and linting.
+
+## Quick Reference
+
+- **Format code**: `npx ultracite fix`
+- **Check for issues**: `npx ultracite check`
+- **Diagnose setup**: `npx ultracite doctor`
+
+Biome (the underlying engine) provides extremely fast Rust-based linting and formatting. Most issues are automatically fixable.
+
+---
+
+## Core Principles
+
+Write code that is **accessible, performant, type-safe, and maintainable**. Focus on clarity and explicit intent over brevity.
+
+### Type Safety & Explicitness
+
+- Use explicit types for function parameters and return values when they enhance clarity
+- Prefer `unknown` over `any` when the type is genuinely unknown
+- Use const assertions (`as const`) for immutable values and literal types
+- Leverage TypeScript's type narrowing instead of type assertions
+- Use meaningful variable names instead of magic numbers - extract constants with descriptive names
+
+### Modern JavaScript/TypeScript
+
+- Use arrow functions for callbacks and short functions
+- Prefer `for...of` loops over `.forEach()` and indexed `for` loops
+- Use optional chaining (`?.`) and nullish coalescing (`??`) for safer property access
+- Prefer template literals over string concatenation
+- Use destructuring for object and array assignments
+- Use `const` by default, `let` only when reassignment is needed, never `var`
+
+### Async & Promises
+
+- Always `await` promises in async functions - don't forget to use the return value
+- Use `async/await` syntax instead of promise chains for better readability
+- Handle errors appropriately in async code with try-catch blocks
+- Don't use async functions as Promise executors
+
+### React & JSX
+
+- Use function components over class components
+- Call hooks at the top level only, never conditionally
+- Specify all dependencies in hook dependency arrays correctly
+- Use the `key` prop for elements in iterables (prefer unique IDs over array indices)
+- Nest children between opening and closing tags instead of passing as props
+- Don't define components inside other components
+- Use semantic HTML and ARIA attributes for accessibility:
+  - Provide meaningful alt text for images
+  - Use proper heading hierarchy
+  - Add labels for form inputs
+  - Include keyboard event handlers alongside mouse events
+  - Use semantic elements (`<button>`, `<nav>`, etc.) instead of divs with roles
+
+### Error Handling & Debugging
+
+- Remove `console.log`, `debugger`, and `alert` statements from production code
+- Throw `Error` objects with descriptive messages, not strings or other values
+- Use `try-catch` blocks meaningfully - don't catch errors just to rethrow them
+- Prefer early returns over nested conditionals for error cases
+
+### Code Organization
+
+- Keep functions focused and under reasonable cognitive complexity limits
+- Extract complex conditions into well-named boolean variables
+- Use early returns to reduce nesting
+- Prefer simple conditionals over nested ternary operators
+- Group related code together and separate concerns
+
+### Security
+
+- Add `rel="noopener"` when using `target="_blank"` on links
+- Avoid `dangerouslySetInnerHTML` unless absolutely necessary
+- Don't use `eval()` or assign directly to `document.cookie`
+- Validate and sanitize user input
+
+### Performance
+
+- Avoid spread syntax in accumulators within loops
+- Use top-level regex literals instead of creating them in loops
+- Prefer specific imports over namespace imports
+- Avoid barrel files (index files that re-export everything)
+- Use proper image components (e.g., Next.js `<Image>`) over `<img>` tags
+
+### Framework-Specific Guidance
+
+**Next.js:**
+- Use Next.js `<Image>` component for images
+- Use `next/head` or App Router metadata API for head elements
+- Use Server Components for async data fetching instead of async Client Components
+
+**React 19+:**
+- Use ref as a prop instead of `React.forwardRef`
+
+**Solid/Svelte/Vue/Qwik:**
+- Use `class` and `for` attributes (not `className` or `htmlFor`)
+
+---
+
+## Testing
+
+- Write assertions inside `it()` or `test()` blocks
+- Avoid done callbacks in async tests - use async/await instead
+- Don't use `.only` or `.skip` in committed code
+- Keep test suites reasonably flat - avoid excessive `describe` nesting
+
+## When Biome Can't Help
+
+Biome's linter will catch most issues automatically. Focus your attention on:
+
+1. **Business logic correctness** - Biome can't validate your algorithms
+2. **Meaningful naming** - Use descriptive names for functions, variables, and types
+3. **Architecture decisions** - Component structure, data flow, and API design
+4. **Edge cases** - Handle boundary conditions and error states
+5. **User experience** - Accessibility, performance, and usability considerations
+6. **Documentation** - Add comments for complex logic, but prefer self-documenting code
+
+---
+
+Most formatting and common issues are automatically fixed by Biome. Run `npx ultracite fix` before committing to ensure compliance.
+
+---
+
+## Политика релизов (GitHub)
+- Во время активной разработки **не публикуем релизы на GitHub** (слишком много бинарных артефактов/модулей).
+- Все релизы оформляются и проверяются **локально** (артефакты в `~/.codeai-hub/releases/` и `doc/tmp/releases/`, VSIX в корне репозитория).
+- Любые действия вида `gh auth login`, `gh release create/upload`, публикация assets/notes выполняются **только по явному запросу пользователя**.
