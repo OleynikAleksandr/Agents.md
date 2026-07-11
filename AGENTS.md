@@ -1,272 +1,151 @@
-# 🚀 CodeAI Hub: Мастер-процесс и Архитектура
+# Harness AI Agent Instructions
 
-**СИСТЕМНАЯ ИНСТРУКЦИЯ**: 
-Это ГЛАВНАЯ директива для всех сессий разработки. Ты ОБЯЗАН строго следовать этому жизненному циклу.
+Это главная директива для разработки Harness AI. Следуй ей при старте каждой новой сессии из этого workspace.
 
-## 1. Управление сессиями (Session Lifecycle)
+## 0. Язык И Режим Работы
 
-### Начало сессии
-1. **Чтение отчета**: Найди последний файл `doc/Sessions/SessionXXX.md`.
-2. **ГЛУБОКИЙ АНАЛИЗ ИСТОРИИ (КРИТИЧНО)**:
-   - Раздел "Git commits" в отчете — это **ключ к контексту**.
-   - Ты ОБЯЗАН просмотреть каждый коммит из списка, используя `git show --stat <hash>` (чтобы видеть файлы) и `git show <hash>` (чтобы видеть изменения).
-   - **ЦЕЛЬ**: Полностью восстановить в памяти, какие файлы менялись, какая логика была добавлена/изменена, чтобы продолжить работу бесшовно, как будто перерыва не было.
-   - Просто прочитать сообщение коммита — **НЕДОСТАТОЧНО**.
-3. **План**: Изучи раздел "Instructions for Next Session" из отчета.
-4. **Контекст**: Прочти архитектурные документы, указанные в отчете.
+- Всё общение с пользователем ведётся на русском языке.
+- Не добавляй абстракции, фабрики, интерфейсы, конфиги, слои, зависимости или расширяемость "на будущее" без текущего архитектурного контракта или прямого требования пользователя.
+- CodeAI Hub является reference project. Не копируй целые модули; переноси поведение через новые Harness AI модули в правильном Product Part / Cluster / Module дереве.
 
-### Конец сессии
-1. **Отчет**: Создай или обнови отчет `doc/Sessions/SessionXXX.md` по следующему шаблону:
+## 1. Recovery Owner И Старт Сессии
 
-```markdown
-# Session <N> — <Краткое название темы сессии>
+- Единственный recovery owner: `.harness/plans/todo-plan.md`.
+- В начале сессии сначала читай `.harness/plans/todo-plan.md`, затем выполняй `npm run plan:status`, затем используй `docs/DOCUMENTATION_INDEX.md` как навигацию по документации для выбора только релевантных документов.
+- Если `Execution Scope Status: ACTIVE`, следуй только active plan, `Context Pack For This Cycle` и текущему `Current Task`.
+- Если `Execution Scope Status: BLOCKED`, выполни `npm run plan:status`, прочитай причину и не продолжай реализацию до `npm run plan:repair` или явного решения пользователя.
+- Если `Execution Scope Status: NONE` или active plan отсутствует, сначала согласуй новый scope и создай минимальный active plan по шаблону `.harness/plans/todo-plan.template.md`.
+- Legacy reports, commit lists и loose notes не являются recovery mechanism.
 
-**Date:** YYYY-MM-DD HH:MM (Timezone)
-**Branch:** <branch_name>
-**Version:** <current_version>
+## 2. Plan-First Lifecycle
 
----
-
-# 1. Work Done in This Session
-
-## Work summary
-- <Краткое описание выполненной задачи 1>
-- <Краткое описание выполненной задачи 2>
-- <Результаты сборки/тестов>
-
-## Git commits
-(ВАЖНО: Этот список нужен для следующей сессии, чтобы восстановить контекст через git show)
-- `<hash> <commit_message>`
-- `<hash> <commit_message>`
-
----
-
-# 2. Instructions for Next Session
-
-## Required documents to review before work
-1. `doc/Project_Docs/SystemArchitecture/SystemArchitecture.md`
-2. `doc/TODO/todo-plan.md`
-3. `doc/Sessions/Session<N>.md` (THIS REPORT)
-
-## Plans for next session
-- <Что осталось сделать>
-- <Какие модули требуют внимания>
-```
-
-## 2. Архитектурные принципы (Подход "Кластерно-Модульный")
-- **Микро-классы**: Никаких файлов > 300 строк. Логика должна быть разбита на маленькие классы с единственной ответственностью.
-- **Фасады**: Каждый модуль должен иметь Фасад (`*facade.ts`), который выступает ЕДИНСТВЕННОЙ точкой входа для внешнего взаимодействия.
-- **Закрытые модули**: Если модуль работает и проверен, **НЕ ТРОГАЙ ЕГО**. Новый функционал = Новый модуль (или строго аддитивные изменения).
-
-## 3. Этап Проектирования (Design Phase)
-**Перед тем как создать или обновить `todo-plan.md`, необходимо:**
-1. **Создать или обновить Архитектурный документ** в `doc/Project_Docs/` (например, `doc/Project_Docs/NewFeature_Architecture.md`).
-2. В этом документе утвердить: проблему, решение, структуру классов, контракты.
-3. Только **после утверждения** этого документа пользователем, мы берем его за основу и нарезаем на Фазы и Стримы в `todo-plan.md`.
-
-## 4. Этап Планирования (Execution Planning)
-- **Источник правды**: `doc/TODO/todo-plan.md` содержит Стратегию.
-- **Операционный вид**: Используй свой 'todo' для отслеживания *текущего* активного пункта из `todo-plan.md`.
-`todo-plan.md` - может содержать несколько фаз и в каждой фазе несколько Stream с перечнем микро задач - не более 3-х файлов исправлений или вновь созданных.
-Полностью Реализованный `todo-plan.md` переименовывается с префиксом последней реализованной Фазы (например - todo-plan-phase3.md) и кладется в папку -
-doc/TODO/Archive/
-На его месте создается новый `todo-plan.md` под новые задачи.
-- **Ограничение**: Разбивай работу на **Микро-задачи**. Каждая задача должна затрагивать **≤ 3 файлов**.
-- **КРИТИЧНЫЙ НЮАНС**: после **каждой** микро‑задачи в Stream обязан быть **отдельный** следующий пункт `Git Commit: ...`, чтобы коммит нельзя было пропустить.
-
-- **Шаблон todo-plan.md**:
-  ```markdown
-  # План разработки (Development TODO Plan)
-
-  ## Правила выполнения (Execution Rules):
-  - **TODO Plan** состоит из Phase (Фаз). В каждой Phase некоторое колличество - Stream (стрим), в каждом Стриме - некоторое кол-во подзадач.
-  - Каждая подзадача должна затрагивать не более 3 файлов.
-  - Каждая подзадача оформляется парой пунктов: (1) реализация/изменения, (2) `Git Commit: ...` (отдельной строкой).
-  - Если по факту разработки оказывается, что конкретная подзазача Stream затрагивает больше 3 файлов - такая задача должна быть разбита на более мелкие и список задач в Стриме переписывается.
-  - **Gates**: после выполнения каждой подзадачи прогоняется Гейт Качества -
-`scripts/check-architecture.sh`, `npx ultracite check`, `npx ts-prune`, `npx jscpd --threshold 3 --silent --reporters console src --ignore "**/node_modules/**"`, `npm run check:links`, затем выполняем таргетную сборку (`npm run build --workspace <package>`, `npm run build:webview`, `npm run typecheck:webview`).
-  - **Commit**: После зеленых гейтов — Git Commit с максимально релевантным описанием (код + доки) и апдейт `todo-plan.md` (дата, статус, хеш).
-  - Stream завершается после того, как все его задачи закрыты таргетными сборками затронутых пакетов/клиентов и коммитами. Для серийных задач допускается диагностический прогон `npm run build --workspace <package>` по цепочке (например, Claude → Codex → core), чтобы локализовать ошибки без запуска `build-all`.
-  - **Real-time Документация**: 
-Любое изменение архитектуры/логики требует синхронного обновления и todo-plan.md и документации (`doc/Project_Docs/SystemArchitecture/SystemArchitecture.md` и др.) **ДО** коммита - чтоб измененные документы также попали в Git Commit.
-  - Phase завершается на чистом дереве: 
-запускаем `./scripts/build-all.sh` (он повышает версии и вызывает `./scripts/build-release.sh --use-current-version`), переносим tarball’ы в `doc/tmp/releases/`, фиксируем результаты в `doc/Sessions/`.
-  - **doc/TODO/todo-plan.md** необходимо постоянно в риалтайме обновлять, после каждой подзадачи обязательный коммит, после каждого коммита его номер и наименование заносить, статус задачи тут же менять.
-
-  ## Phase <N> — <описание> (owner: <имя>, updated: YYYY-MM-DD)
-  ### Stream: <Короткое название>
-  1. [STATUS] <задача 1 — scope: ≤3 файлов/пакетов; ожидаемый commit message>
-  2. [STATUS] Git Commit: `<commit_message>` (hash: TBD)
-  3. [STATUS] <задача 2 — scope: ≤3 файлов/пакетов; ожидаемый commit message>
-  4. [STATUS] Git Commit: `<commit_message>` (hash: TBD)
+- Перед правкой tracked files всегда проверь `npm run plan:status`.
+- Сверь `Current Task`, `Expected Commit` и scope текущей строки в `.harness/plans/todo-plan.md`.
+- Если нужный файл вне scope, сначала добавь микро-задачу и отдельную строку `Git Commit: ...`.
+- Каждая микро-задача должна иметь пару пунктов: implementation task и отдельный `Git Commit: ...`.
+- Каждая микро-задача должна затрагивать не более 3 функциональных файлов, если plan явно не разбил работу иначе.
+- Active plan является machine-managed state. Не редактируй task status, commit status, hash и state block вручную, кроме плановой миграции/ремонта.
+- Штатный commit workflow:
+  ```bash
+  npm run plan:validate
+  npm run plan:commit -- "<expected commit message>"
   ```
-  Статусы: `TODO`, `IN_PROGRESS`, `DONE`, `BLOCKED`. Каждый пункт обязан иметь «scope» (файлы или пакеты) и целевой commit message; для пунктов `Git Commit` фиксируется хеш. Микрозадачи обновляются сразу после коммита.
+- Диагностика:
+  ```bash
+  npm run plan:status
+  npm run plan:validate
+  npm run plan:repair
+  ```
+- `hash: self` в строке `Git Commit` значит, что строка закрывается тем же commit, где она записана. Реальный hash ищи через `git log --oneline --grep='<commit message>'`.
+- Не оставляй `.git/harness-plan-debt`. Если он существует, сначала выполни `npm run plan:repair`.
 
-## 5. Цикл выполнения (Гейт Качества)
-Для каждой подзадачи Stream из `todo-plan.md`:
-1.  **Реализация**: Пиши код (помни: Микро-классы, Фасады, классы не более 300 строк).
-2.  **Документация (Real-time)**: Если меняется логика или архитектура — **ОБНОВИ** `doc/Project_Docs/SystemArchitecture/SystemArchitecture.md` (или другие доки) **ПРЯМО СЕЙЧАС**. Коммит должен содержать и код, и обновленную документацию.
-3.  **Верификация**: Запусти **Обязательные Гейты**:
-    ```bash
-    ./scripts/check-architecture.sh  # ДОЛЖЕН ПРОЙТИ
-    npx ultracite check              # Линтинг/Форматирование
-    npx ts-prune                     # Мертвый код
-    npx jscpd --threshold 3 --silent --reporters console src --ignore "**/node_modules/**" # Дублирование < 3%
-    npm run check:links              # Битые ссылки
-    npm run build --workspace <package> # Таргетная сборка
-    ```
-4.  **Коммит**: ТОЛЬКО после зеленых гейтов.
-    - Формат сообщения: `feat: <описание>` или `fix: <описание>`
-    - **Авто-обновление**: Сразу отметь пункт как `[DONE]`  в `todo-plan.md`, если фича завершена.
+## 3. Архитектура И Ownership
 
-## 6. Критические правила
-- **НИКОГДА** не обходи `check-architecture.sh`.
-- **НИКОГДА** не редактируй версии в `package.json` вручную (используй `build-all.sh`).
-- **ВСЕГДА** держи doc/Project_Docs/SystemArchitecture/SystemArchitecture.md и другие связанные с подзадачей документы из папки - doc/ в синхронизации с изменениями кода (в том же коммите).
+- Product Part / Cluster / Module дерево первично. Production code живёт под `product-parts/**`.
+- Каждый Product Part содержит Clusters, каждый Cluster содержит Modules.
+- Каждый module владеет только своим `module.md` и `src/**`.
+- Внешний доступ к module идёт через публичный facade (`*facade.ts`, `*facade.mjs` или явно named facade component).
+- Новый функционал или алгоритм означает новый module или строго additive изменение существующего module.
+- Не трогай закрытый работающий module без необходимости. Исправляй root cause в общем маршруте, если через него идут sibling callers.
+- Файл implementation code не должен превышать 500 строк.
+- Документация обязана быть 100% релевантна текущему коду. Любое изменение исходного кода (`product-parts/**` и `scripts/**`) в том же commit сопровождается актуализацией всех связанных Markdown-документов: `module.md` затронутого модуля, его `cluster.md` и `product-part.md`, релевантных `docs/architecture/**`, `.harness/product-tree/**` (json + readable projection), `docs/evidence/**`, `README.md`, `AGENTS.md`, `CLAUDE.md` и любых других `.md` / `.markdown`, перечисленных или покрытых в `docs/DOCUMENTATION_INDEX.md`. Устаревшая или несоответствующая коду документация — это дефект наравне со сломанным кодом.
+- `docs/DOCUMENTATION_INDEX.md` — обязательный каталог tracked Markdown-документации. Если добавляешь, переносишь или удаляешь `.md` / `.markdown` файл, обнови этот индекс в том же commit. В начале новой сессии ссылку на документацию давай через `.harness/plans/todo-plan.md` и `docs/DOCUMENTATION_INDEX.md`, а не длинным списком отдельных Markdown-файлов.
+- Гейт `check:docs-sync` (в `.husky/commit-msg`) срабатывает на любое изменение исходного кода. Если в коммите не обновлён ни один документ кода, гейт падает с инструкцией, перечисляющей все пути для проверки: `module.md`/`cluster.md`/`product-part.md` затронутых модулей плюс `docs/architecture/**`, `.harness/product-tree/**` и `AGENTS.md`. Это твоя задача — пройти список и привести каждый релевантный документ в соответствие коду, затем закоммитить вместе с обновлёнными доками.
+- Гейт проверяет только факт обновления документации, а не её содержание; смысловая релевантность каждого документа коду — на твоей ответственности (см. раздел 10). Если правка действительно не затрагивает ни один документ (например, рефактор без изменения поведения/контракта), добавь `[skip-docs]` в commit message.
 
-## 7. Release Build Checklist
-0. Перед сборкой релиза актуализируй документы: в первую очередь `README.md` и `CHANGELOG.md`, а также связанные архитектурные материалы из `doc/`. Релиз собирается только для версии, указанной в этих документах.
-1. Перед началом убедись, что `npm install` выполнен — отсутствие зависимостей ломает `build:webview`/`build:web-client`.
-2. Закрой все микро‑задачи/стримы: для затронутых пакетов должны пройти таргетные `npm run build --workspace …` (или `npm run build:webview`, `npm run typecheck:webview`) + полный набор гейтов (архитектура, Ultracite, ts-prune, jscpd, check:links). Только после этого чистим рабочее дерево.
-3. Проверь, что `git status` пустой (никаких staged/unstaged). Версии пакетов/манифестов руками не меняем — это сделает скрипт.
-4. Выполни `./scripts/build-all.sh` из корня. Скрипт поднимет версии, пересоберёт Claude/Codex/Gemini, core, CEF launcher, UI и соберёт tarball’ы в `~/.codeai-hub/releases` и `doc/tmp/releases/`. Если что-то упало — исправь проблему и перезапусти **только** `build-all.sh`.
-5. Снова убедись, что `git status` пустой (все изменения от `build-all.sh` закоммичены, если это отдельная итерация).
-6. Выполни `./scripts/build-release.sh --use-current-version`. Скрипт использует текущую версию из `package.json`, прогоняет финальные гейты (архитектура, type-check, compile, SDK exclusions, prune dev deps) и собирает VSIX. При падении повторно запускаем **только** `build-release.sh` после исправления причин.
-7. После успеха проверь вывод `scripts/build-release.sh`: должны появиться строки `Verifying SDK exclusions`, `Removing dev dependencies...`, `✅ Package created`. Забери `codeai-hub-<version>.vsix` из корня и при необходимости скопируй свежие tarball’ы из `~/.codeai-hub/releases` в `doc/tmp/releases/`.
-8. Зафиксируй изменения (включая версии и манифесты), обнови `doc/TODO/todo-plan.md`, создай новый `doc/Sessions/SessionXXX.md`.
-9. Только после этого передавай VSIX или делись релизом.
+## 4. Core Authority
 
+- UI, Electron host, будущий VS Code surface, web/mobile clients и любые transport/input surfaces не являются источником workflow truth.
+- UI не является источником правды ни для product state, session state, provider state, settings truth, лимитов, токенов, workflow decisions, orchestration decisions, localization state, artifact truth или managed lifecycle. UI только передаёт ввод пользователя и отображает данные/команды, полученные из Core или shared read-model contracts.
+- UI не классифицирует, не распознаёт и не выводит product truth из текста или provider payloads. В частности, renderer не решает, что является reasoning/thinking, assistant output, статусом, лимитом, моделью или provider capability; эти факты приходят из Core/shared contracts уже нормализованными.
+- Если для поведения нужен calculation/derivation/normalization/validation, он живёт в Core Runtime или shared contract module. Renderer/client code не должен вычислять business truth, выбирать authority, склеивать provider semantics или принимать workflow decisions.
+- Core Runtime владеет session state, provider binding, settings snapshot, orchestration state, gates, localization target, system instructions и managed lifecycle.
+- Если поведение ломается без открытого UI, это архитектурный дефект.
+- Если один и тот же факт можно получить из нескольких мест, сначала установи единый Core/shared source of truth и только затем подключай отображение. Не лечи расхождения UI-эвристиками.
+- Prompt templates, schemas, examples и repair contracts должны попадать в provider prompt inline. Ссылка на файл допустима только как provenance/output target, но не как обязательный источник инструкции.
+- Artifact parser/validator/read-model truth принадлежит Core/shared contract modules, а не renderer/client-local code.
+- Managed repair lifecycle должен входить в Core как raw intent; client не строит repair prompts в обход Core.
 
-Держи документ коротким; добавляй сюда только правила, которые реально блокируют работу.
+## 5. Где Хранить Документы
 
+- Active execution plan: `.harness/plans/todo-plan.md`.
+- Plan template: `.harness/plans/todo-plan.template.md`.
+- Archived closed-scope plans: `.harness/plans/archive/<planId>.md` (перенос в этот каталог инициирует только пользователь прямой командой; см. разделы 9 и 10).
+- Product tree source: `.harness/product-tree/product-tree.json`.
+- Product tree readable projection: `.harness/product-tree/product-tree.md`.
+- Documentation catalog: `docs/DOCUMENTATION_INDEX.md`.
+- Architecture/planning docs: `docs/architecture/**`.
+- Verification evidence: `docs/evidence/**`.
+- Runtime state, provider homes, auth residue, caches and logs: ignored local state only.
 
-# Ultracite Code Standards
+## 6. Quality Gates
 
-This project uses **Ultracite**, a zero-config Biome preset that enforces strict code quality standards through automated formatting and linting.
+- Никогда не обходи Husky hooks и quality gates через `--no-verify`.
+- Commit gates:
+  - `.husky/pre-commit`: `npm run plan:validate`, staged `npx ultracite fix`, `npm run check:architecture`, `npm run lint`, `npm run check:knip`, `npm run typecheck`, `npm test`
+  - `.husky/commit-msg`: `node scripts/plan.mjs validate-commit-message "$1"`, `node scripts/check-docs-sync.mjs "$1"`
+  - `.husky/post-commit`: `node scripts/plan.mjs post-commit`
+- Push gates:
+  - `.husky/pre-push`: `npm run plan:validate`, `npm run check:dup`, `npm run check:security`, `npm run check:links`
+- Quality gates выполняются автоматически на каждом commit (`.husky/pre-commit`) и push (`.husky/pre-push`). Поэтому план НЕ должен содержать отдельную фазу или задачу «прогнать gates» — это дублирование того, что hooks уже делают принудительно (без прохождения gates коммита просто не будет). Финальная фаза плана нужна только когда изменение видно в упакованном приложении: это package-сборка + user acceptance (см. раздел 9), а не gate-прогон.
+- Ручной прогон нужен только для диагностики и перед сборкой пакета:
+  ```bash
+  npm run check:architecture
+  npm run lint
+  npm run check:knip
+  npm run typecheck
+  npm test
+  npm run check:dup
+  npm run check:security
+  npm run check:links
+  npm run build
+  ```
+- `npm run quality` выполняет основной локальный пакет: architecture, Ultracite, Knip, typecheck и tests.
 
-## Quick Reference
+## 7. UI И Electron Safety
 
-- **Format code**: `npx ultracite fix`
-- **Check for issues**: `npx ultracite check`
-- **Diagnose setup**: `npx ultracite doctor`
+- Не используй native `window.alert`, `window.prompt` или `window.confirm` в Electron UI.
+- Rename/Delete/confirm flows должны быть in-app React меню/диалогами.
+- Видимый control не должен быть временной заглушкой. Если control показан, он должен работать или быть честно исключён из MVP.
+- UI должен наследовать Project Manager dark theme conventions, но реализация должна жить в Harness AI modules.
 
-Biome (the underlying engine) provides extremely fast Rust-based linting and formatting. Most issues are automatically fixable.
+## 8. Runtime State And Secrets
 
----
+- `.harness/runtime/**`, `.codeai-hub/**`, provider homes, auth files, caches, logs and locks are local runtime state and must not be tracked.
+- Product/system settings may write under `~/.harness-ai/**` or `HARNESS_AI_HOME`.
+- Workspace-local settings may write under `<workspace>/.harness/settings/**`.
+- Session history uses append-only JSONL under `.harness/sessions/**` when session history implementation is active.
 
-## Core Principles
+## 9. Release And Packaging Gate
 
-Write code that is **accessible, performant, type-safe, and maintainable**. Focus on clarity and explicit intent over brevity.
+- Новый release/package build нельзя запускать как release decision без явного подтверждения пользователя.
+- Порядок сборки приложения (важно — это разные артефакты):
+  ```bash
+  npm run build        # пересобирает только dist/ (renderer + runtime)
+  npm run package:mac  # пересобирает app.asar внутри release/mac-arm64/Harness AI.app
+  ```
+- `npm run build` НЕ обновляет упакованное `Harness AI.app`. Запущенное приложение продолжит работать на старом коде из `app.asar`.
+- Любое изменение, которое пользователь проверяет в упакованном приложении (UI и прочее), требует `npm run package:mac`, а не только `npm run build`. После пересборки приложение нужно перезапустить.
+- Перед передачей пользователю unsigned macOS app проверь, что существует:
+  `release/mac-arm64/Harness AI.app`
+- Scope closeout, archive active plan и переход `Execution Scope Status: NONE` инициирует ТОЛЬКО пользователь прямой командой. Агент НИКОГДА не запускает закрытие/архивацию scope по собственной инициативе — он может лишь предложить это и дождаться явного приказа пользователя.
+- «Явный приказ» — это отдельное прямое указание пользователя закрыть/заархивировать scope (например «закрой scope», «заархивируй план», «начни новый чистый план»). Приёмка результатов работы (user acceptance) сама по себе НЕ является таким приказом и НЕ разрешает агенту закрывать scope.
+- Если scope выглядит завершённым, агент только сообщает об этом и предлагает закрытие; решение о закрытии и его момент определяет пользователь.
+- Процедура закрытия и архивации scope (запускается ТОЛЬКО по прямой команде пользователя; держит recovery owner маленьким):
+  ```bash
+  npm run plan:archive            # текущий план -> .harness/plans/archive/<planId>.md,
+                                  # todo-plan.md заменяется на пустую NONE-заглушку и коммитится
+  ```
+  - Запускай только на чистом рабочем дереве (команда делает `git add -A` + commit).
+  - Если в плане ещё есть `[IN_PROGRESS]`/`[TODO]`, команда откажет. Это штатный предохранитель — не обходи его. Флаг `--force` (закрытие незавершённого scope) применяется ТОЛЬКО по прямому приказу пользователя именно на принудительное закрытие; агент не использует `--force` по своей инициативе.
+  - При `Execution Scope Status: NONE` plan-валидация commit-сообщений отключена, чтобы прошли archive- и bootstrap-коммиты нового scope.
+  - После архивации согласуй новый scope и создай активный план из `.harness/plans/todo-plan.template.md` (см. раздел 1).
 
-### Type Safety & Explicitness
+## 10. Критические Правила
 
-- Use explicit types for function parameters and return values when they enhance clarity
-- Prefer `unknown` over `any` when the type is genuinely unknown
-- Use const assertions (`as const`) for immutable values and literal types
-- Leverage TypeScript's type narrowing instead of type assertions
-- Use meaningful variable names instead of magic numbers - extract constants with descriptive names
-
-### Modern JavaScript/TypeScript
-
-- Use arrow functions for callbacks and short functions
-- Prefer `for...of` loops over `.forEach()` and indexed `for` loops
-- Use optional chaining (`?.`) and nullish coalescing (`??`) for safer property access
-- Prefer template literals over string concatenation
-- Use destructuring for object and array assignments
-- Use `const` by default, `let` only when reassignment is needed, never `var`
-
-### Async & Promises
-
-- Always `await` promises in async functions - don't forget to use the return value
-- Use `async/await` syntax instead of promise chains for better readability
-- Handle errors appropriately in async code with try-catch blocks
-- Don't use async functions as Promise executors
-
-### React & JSX
-
-- Use function components over class components
-- Call hooks at the top level only, never conditionally
-- Specify all dependencies in hook dependency arrays correctly
-- Use the `key` prop for elements in iterables (prefer unique IDs over array indices)
-- Nest children between opening and closing tags instead of passing as props
-- Don't define components inside other components
-- Use semantic HTML and ARIA attributes for accessibility:
-  - Provide meaningful alt text for images
-  - Use proper heading hierarchy
-  - Add labels for form inputs
-  - Include keyboard event handlers alongside mouse events
-  - Use semantic elements (`<button>`, `<nav>`, etc.) instead of divs with roles
-
-### Error Handling & Debugging
-
-- Remove `console.log`, `debugger`, and `alert` statements from production code
-- Throw `Error` objects with descriptive messages, not strings or other values
-- Use `try-catch` blocks meaningfully - don't catch errors just to rethrow them
-- Prefer early returns over nested conditionals for error cases
-
-### Code Organization
-
-- Keep functions focused and under reasonable cognitive complexity limits
-- Extract complex conditions into well-named boolean variables
-- Use early returns to reduce nesting
-- Prefer simple conditionals over nested ternary operators
-- Group related code together and separate concerns
-
-### Security
-
-- Add `rel="noopener"` when using `target="_blank"` on links
-- Avoid `dangerouslySetInnerHTML` unless absolutely necessary
-- Don't use `eval()` or assign directly to `document.cookie`
-- Validate and sanitize user input
-
-### Performance
-
-- Avoid spread syntax in accumulators within loops
-- Use top-level regex literals instead of creating them in loops
-- Prefer specific imports over namespace imports
-- Avoid barrel files (index files that re-export everything)
-- Use proper image components (e.g., Next.js `<Image>`) over `<img>` tags
-
-### Framework-Specific Guidance
-
-**Next.js:**
-- Use Next.js `<Image>` component for images
-- Use `next/head` or App Router metadata API for head elements
-- Use Server Components for async data fetching instead of async Client Components
-
-**React 19+:**
-- Use ref as a prop instead of `React.forwardRef`
-
-**Solid/Svelte/Vue/Qwik:**
-- Use `class` and `for` attributes (not `className` or `htmlFor`)
-
----
-
-## Testing
-
-- Write assertions inside `it()` or `test()` blocks
-- Avoid done callbacks in async tests - use async/await instead
-- Don't use `.only` or `.skip` in committed code
-- Keep test suites reasonably flat - avoid excessive `describe` nesting
-
-## When Biome Can't Help
-
-Biome's linter will catch most issues automatically. Focus your attention on:
-
-1. **Business logic correctness** - Biome can't validate your algorithms
-2. **Meaningful naming** - Use descriptive names for functions, variables, and types
-3. **Architecture decisions** - Component structure, data flow, and API design
-4. **Edge cases** - Handle boundary conditions and error states
-5. **User experience** - Accessibility, performance, and usability considerations
-6. **Documentation** - Add comments for complex logic, but prefer self-documenting code
-
----
-
-Most formatting and common issues are automatically fixed by Biome. Run `npx ultracite fix` before committing to ensure compliance.
-
----
-
-## Политика релизов (GitHub)
-- Во время активной разработки **не публикуем релизы на GitHub** (слишком много бинарных артефактов/модулей).
-- Все релизы оформляются и проверяются **локально** (артефакты в `~/.codeai-hub/releases/` и `doc/tmp/releases/`, VSIX в корне репозитория).
-- Любые действия вида `gh auth login`, `gh release create/upload`, публикация assets/notes выполняются **только по явному запросу пользователя**.
+- Не делай временные решения без явного согласования.
+- Если функция начата, доводи её до рабочего состояния в рамках согласованного scope.
+- Не инициируй закрытие или архивацию scope. Перевод `Execution Scope Status` в `NONE`, перенос плана в `.harness/plans/archive/`, запуск `npm run plan:archive` и старт нового пустого плана выполняются ТОЛЬКО по прямой команде пользователя. Агент может предложить закрытие, но решение и его момент принадлежат пользователю (см. раздел 9).
+- Не откатывай чужие изменения без прямого запроса.
+- Не редактируй версии `package.json` вручную без отдельного release/versioning решения.
+- Любое изменение кода синхронно отражай во всех релевантных Markdown-документах в том же commit: `module.md` затронутого модуля обязателен, `cluster.md`/`product-part.md` обязательны при изменении boundary/ownership, `.harness/product-tree/**` и `docs/architecture/**` — при изменении структуры/контрактов/процесса, а остальные связанные `.md` / `.markdown` ищи через `docs/DOCUMENTATION_INDEX.md`. Документация должна быть 100% релевантна текущему коду; устаревшая документация = дефект (см. раздел 3). Изменения процесса дополнительно отражай в active plan.
